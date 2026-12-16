@@ -1,0 +1,13 @@
+---
+- name: Prepare PyForum source code
+  hosts: app
+  become: true
+
+  tasks:
+    - name: Get application source
+      ansible.builtin.import_role:
+        name: app 
+        tasks_from: source.yml
+
+- import_playbook: db.yml
+- import_playbook: app.yml

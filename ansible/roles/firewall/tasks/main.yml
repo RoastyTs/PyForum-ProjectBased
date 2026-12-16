@@ -1,0 +1,23 @@
+---
+- name: Allow SSH
+  ansible.posix.firewalld:
+    service: ssh
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: Allow HTTP on application servers
+  ansible.posix.firewalld:
+    service: http
+    permanent: true
+    immediate: true
+    state: enabled
+  when: "'app' in group_names"  
+
+- name: Allow PostgreSQL from APP server only
+  ansible.posix.firewalld:
+    rich_rule: 'rule family="ipv4" source address="10.0.2.20" port port="5432" protocol="tcp" accept'
+    permanent: true
+    immediate: true
+    state: enabled
+  when: "'db' in group_names"

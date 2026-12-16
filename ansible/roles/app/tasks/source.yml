@@ -1,0 +1,12 @@
+---
+- name: Install Git
+  ansible.builtin.dnf:
+    name: git
+    state: present
+
+- name: Clone PyForum repository
+  ansible.builtin.git:
+    repo: "{{ app_repo }}"
+    dest: "{{ app_dir }}"
+    version: main
+    update: false

@@ -1,0 +1,12 @@
+---
+app_name: pyforum
+app_user: pyforum
+app_dir: /opt/pyforum
+app_repo: https://github.com/DevOps-ProjectLevel/pyforum.git
+
+db_name: forum
+db_user: pyforum_user
+db_host: 10.0.2.30
+db_port: 5432
+
+app_host: 10.0.2.20

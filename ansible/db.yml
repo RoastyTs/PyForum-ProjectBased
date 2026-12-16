@@ -1,0 +1,9 @@
+---
+- name: Configure database server
+  hosts: db
+  become: true
+
+  roles:
+    - common
+    - firewall
+    - postgresql

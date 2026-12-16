@@ -1,0 +1,121 @@
+---
+- name: Prepare application source
+  ansible.builtin.import_tasks: source.yml
+
+- name: Install applicatioms dependencies
+  ansible.builtin.dnf:
+    name:
+      - git
+      - python3
+      - python3-pip
+      - python3-devel
+      - python3-packaging
+      - gcc
+      - libpq-devel
+      - acl
+    state: present
+
+- name: Create application group
+  ansible.builtin.group:
+    name: "{{ app_user }}"
+    system: true
+
+- name: Create application user
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    group: "{{ app_user }}"
+    system: true
+    create_home: false
+    shell: /sbin/nologin
+
+- name: Install Python requirements
+  ansible.builtin.pip:
+    requirements: "{{ app_dir }}/requirements.txt"
+    virtualenv: "{{ app_dir }}/venv"
+    virtualenv_command: "/usr/bin/python3 -m venv"
+  notify: Restart Gunicorn
+
+- name: Create logs directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}/logs"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0750"
+
+- name: Configure application environment
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: root
+    group: "{{ app_user }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart Gunicorn
+
+- name: Disable DEBUG
+  ansible.builtin.lineinfile:
+    path: "{{ app_dir }}/forum-sandbox/settings.py"
+    regexp: '^DEBUG\s*='
+    line: 'DEBUG = False'
+  notify: Restart Gunicorn
+
+- name: Configure allowed hosts
+  ansible.builtin.lineinfile:
+    path: "{{ app_dir }}/forum-sandbox/settings.py"
+    regexp: '^ALLOWED_HOSTS\s*='
+    line: 'ALLOWED_HOSTS = ["{{ app_host }}", "localhost", "127.0.0.1"]'
+  notify: Restart Gunicorn
+
+- name: Configure static directory
+  ansible.builtin.lineinfile:
+    path: "{{ app_dir }}/forum-sandbox/settings.py"
+    regexp: '^STATIC_ROOT\s*='
+    line: 'STATIC_ROOT = BASE_DIR / "staticfiles"'
+  notify: Restart Gunicorn
+
+- name: Create static directory
+  ansible.builtin.file: 
+    path: "{{ app_dir }}/staticfiles"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0755"
+
+- name: Check Django configuration
+  become_user: "{{ app_user }}"
+  ansible.builtin.command:
+    cmd: "{{ app_dir }}/venv/bin/python manage.py check"
+    chdir: "{{ app_dir }}"
+  changed_when: false
+
+- name: Check database connection
+  become_user: "{{ app_user }}"
+  ansible.builtin.command:
+    cmd: "{{ app_dir }}/venv/bin/python manage.py showmigrations"
+    chdir: "{{ app_dir }}"
+  changed_when: false
+
+- name: Collect static files
+  become_user: "{{ app_user }}"
+  ansible.builtin.command:
+    cmd: "{{ app_dir }}/venv/bin/python manage.py collectstatic --noinput"
+    chdir: "{{ app_dir }}"
+  register: static_result
+  changed_when: "'0 static files copied' not in static_result.stdout"
+  notify: Restart Gunicorn
+
+- name: Configure Gunicorn service
+  ansible.builtin.template:
+    src: gunicorn.service.j2
+    dest: /etc/systemd/system/gunicorn.service
+    mode: "0644"
+  notify: Restart Gunicorn
+
+- name: Enable Gunicorn
+  ansible.builtin.systemd:
+    name: gunicorn
+    daemon_reload: true
+    state: started
+    enabled: true
+

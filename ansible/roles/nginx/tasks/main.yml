@@ -1,0 +1,30 @@
+---
+- name: Install nginx
+  ansible.builtin.dnf:
+    name: 
+      - nginx
+      - python3-libsemanage
+    state: present
+
+- name: Configure Nginx
+  ansible.builtin.template:
+    src: pyforum.conf.j2
+    dest: /etc/nginx/conf.d/pyforum.conf
+    mode: "0644"
+  notify: Restart nginx   
+
+- name: Allow Nginx configuration
+  ansible.posix.seboolean:
+    name: httpd_can_network_connect
+    state: true
+    persistent: true
+
+- name: Enable Nginx
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Enable nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

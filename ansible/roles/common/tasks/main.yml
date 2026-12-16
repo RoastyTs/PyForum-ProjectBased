@@ -1,0 +1,20 @@
+---
+- name: Update all packages
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    update_cache: true
+
+- name: Install common packages
+  ansible.builtin.dnf:
+    name:
+      - curl
+      - wget
+      - vim
+      - firewalld
+
+- name: Enable firewalld
+  ansible.builtin.service:
+    name: firewalld
+    state: started
+    enabled: true
